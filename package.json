@@ -1,0 +1,18 @@
+{
+  "name": "gem-bid-compliance-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AI-Powered Integrated Bid Compliance Verification Platform for GeM Procurement",
+  "scripts": {
+    "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "build": "npm --prefix server run build && npm --prefix client run build",
+    "db:push": "npm --prefix server run db:push",
+    "db:seed": "npm --prefix server run db:seed",
+    "test": "npm --prefix server run test"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

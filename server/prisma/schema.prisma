@@ -1,0 +1,493 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoleName {
+  SUPER_ADMIN
+  PROCUREMENT_OFFICER
+  EVALUATION_OFFICER
+  VENDOR
+}
+
+enum TenderStatus {
+  DRAFT
+  PUBLISHED
+  UNDER_EVALUATION
+  CLOSED
+  AWARDED
+  CANCELLED
+}
+
+enum RequirementCategory {
+  MANDATORY_DOCUMENT
+  ELIGIBILITY
+  TECHNICAL
+  FINANCIAL
+  EXPERIENCE
+  CERTIFICATION
+  SPECIAL_CONDITION
+}
+
+enum BidStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_VERIFICATION
+  VERIFIED
+  COMPLIANT
+  NON_COMPLIANT
+  FLAGGED
+  APPROVED
+  REJECTED
+}
+
+enum DocumentType {
+  GST_CERTIFICATE
+  PAN_CARD
+  INCORPORATION_CERTIFICATE
+  TURNOVER_CERTIFICATE
+  ISO_CERTIFICATE
+  EXPERIENCE_CERTIFICATE
+  TECHNICAL_PROPOSAL
+  FINANCIAL_BOQ
+  EMD_RECEIPT
+  MSME_CERTIFICATE
+  MAKE_IN_INDIA_DECLARATION
+  OTHER
+}
+
+enum VerificationStatus {
+  PENDING
+  PROCESSING
+  VERIFIED
+  FAILED
+  EXPIRED
+  NEEDS_REVIEW
+}
+
+enum ComplianceStatus {
+  PASSED
+  FAILED
+  MISSING
+  WARNING
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum EvaluationDecision {
+  PENDING
+  APPROVED
+  REJECTED
+  CLARIFICATION_REQUESTED
+}
+
+enum ReportType {
+  TENDER_REPORT
+  VENDOR_REPORT
+  BID_VERIFICATION_REPORT
+  COMPLIANCE_REPORT
+  RISK_ANALYSIS_REPORT
+  PROCUREMENT_STATISTICS
+}
+
+model Role {
+  id          String           @id @default(cuid())
+  name        RoleName         @unique
+  displayName String
+  description String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  users       User[]
+  permissions RolePermission[]
+
+  @@map("Roles")
+}
+
+model Permission {
+  id          String           @id @default(cuid())
+  code        String           @unique
+  module      String
+  description String?
+  createdAt   DateTime         @default(now())
+  roles       RolePermission[]
+
+  @@map("Permissions")
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("RolePermissions")
+}
+
+model User {
+  id             String          @id @default(cuid())
+  email          String          @unique
+  passwordHash   String
+  fullName       String
+  phone          String?
+  department     String?
+  designation    String?
+  avatarUrl      String?
+  isActive       Boolean         @default(true)
+  lastLoginAt    DateTime?
+  roleId         String
+  role           Role            @relation(fields: [roleId], references: [id])
+  vendor         Vendor?
+  createdTenders Tender[]        @relation("TenderCreator")
+  evaluations    BidEvaluation[] @relation("OfficerEvaluations")
+  notifications  Notification[]
+  auditLogs      AuditLog[]
+  reports        Report[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([roleId])
+  @@index([email])
+  @@map("Users")
+}
+
+model Vendor {
+  id                   String             @id @default(cuid())
+  userId               String             @unique
+  user                 User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  companyName          String
+  gemSellerId          String?            @unique
+  gstNumber            String             @unique
+  panNumber            String
+  cinNumber            String?
+  registrationNumber   String?
+  msmeRegistered       Boolean            @default(false)
+  msmeCategory         String?
+  incorporationDate    DateTime?
+  annualTurnoverCr     Float              @default(0)
+  yearsOfExperience    Int                @default(0)
+  address              String
+  city                 String
+  state                String
+  pincode              String
+  contactPerson        String
+  contactEmail         String
+  contactPhone         String
+  website              String?
+  verificationStatus   VerificationStatus @default(PENDING)
+  performanceScore     Float              @default(75)
+  onTimeDeliveryRate   Float              @default(90)
+  totalAwardedValueCr  Float              @default(0)
+  documents            VendorDocument[]
+  bids                 Bid[]
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  @@index([state])
+  @@index([verificationStatus])
+  @@map("Vendors")
+}
+
+model VendorDocument {
+  id                 String             @id @default(cuid())
+  vendorId           String
+  vendor             Vendor             @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  documentType       DocumentType
+  title              String
+  fileName           String
+  originalName       String
+  mimeType           String
+  fileSize           Int
+  filePath           String
+  fileHash           String
+  issuedDate         DateTime?
+  expiryDate         DateTime?
+  verificationStatus VerificationStatus @default(PENDING)
+  notes              String?
+  uploadedAt         DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  @@index([vendorId])
+  @@index([documentType])
+  @@index([fileHash])
+  @@map("VendorDocuments")
+}
+
+model Tender {
+  id                      String              @id @default(cuid())
+  tenderNumber            String              @unique
+  gemReferenceNumber      String?
+  title                   String
+  department              String
+  ministry                String?
+  category                String
+  state                   String
+  location                String?
+  description             String
+  estimatedValue          Float
+  emdAmount               Float               @default(0)
+  minTurnoverCr           Float               @default(0)
+  minExperienceYears      Int                 @default(0)
+  technicalWeight         Int                 @default(70)
+  financialWeight         Int                 @default(30)
+  submissionDeadline      DateTime
+  openingDate             DateTime?
+  status                  TenderStatus        @default(DRAFT)
+  sourceMode              String              @default("MANUAL_IMPORT")
+  createdById             String
+  createdBy               User                @relation("TenderCreator", fields: [createdById], references: [id])
+  requirements            TenderRequirement[]
+  bids                    Bid[]
+  createdAt               DateTime            @default(now())
+  updatedAt               DateTime            @updatedAt
+
+  @@index([status])
+  @@index([state])
+  @@index([category])
+  @@index([submissionDeadline])
+  @@map("Tenders")
+}
+
+model TenderRequirement {
+  id                  String              @id @default(cuid())
+  tenderId            String
+  tender              Tender              @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  code                String
+  title               String
+  description         String
+  category            RequirementCategory
+  isMandatory         Boolean             @default(true)
+  requiredDocType     DocumentType?
+  expectedRuleJson    Json?
+  weight              Float               @default(10)
+  complianceResults   ComplianceResult[]
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  @@index([tenderId])
+  @@index([category])
+  @@map("TenderRequirements")
+}
+
+model Bid {
+  id                  String             @id @default(cuid())
+  bidNumber           String             @unique
+  tenderId            String
+  tender              Tender             @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  vendorId            String
+  vendor              Vendor             @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  quotedAmount        Float
+  deliveryTimelineDays Int               @default(45)
+  technicalSummary    String?
+  status              BidStatus          @default(SUBMITTED)
+  overallCompliance   Float              @default(0)
+  technicalScore      Float              @default(0)
+  financialScore      Float              @default(0)
+  riskLevel           RiskLevel          @default(LOW)
+  riskScore           Float              @default(0)
+  aiModeUsed          String?
+  submittedAt         DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+  documents           BidDocument[]
+  complianceChecks    ComplianceCheck[]
+  riskAssessments     RiskAssessment[]
+  evaluations         BidEvaluation[]
+
+  @@unique([tenderId, vendorId])
+  @@index([tenderId])
+  @@index([vendorId])
+  @@index([status])
+  @@map("Bids")
+}
+
+model BidDocument {
+  id                 String              @id @default(cuid())
+  bidId              String
+  bid                Bid                 @relation(fields: [bidId], references: [id], onDelete: Cascade)
+  section            String              @default("TECHNICAL") // TECHNICAL | FINANCIAL | ELIGIBILITY
+  documentType       DocumentType        @default(OTHER)
+  classifiedType     DocumentType?
+  fileName           String
+  originalName       String
+  mimeType           String
+  fileSize           Int
+  filePath           String
+  fileHash           String
+  verificationStatus VerificationStatus  @default(PENDING)
+  isExpired          Boolean             @default(false)
+  expiryDate         DateTime?
+  uploadedAt         DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  extraction         DocumentExtraction?
+
+  @@index([bidId])
+  @@index([fileHash])
+  @@index([verificationStatus])
+  @@map("BidDocuments")
+}
+
+model DocumentExtraction {
+  id                   String      @id @default(cuid())
+  bidDocumentId        String      @unique
+  bidDocument          BidDocument @relation(fields: [bidDocumentId], references: [id], onDelete: Cascade)
+  extractionMethod     String      // PDF_TEXT | TESSERACT_OCR | DOCX_MAMMOTH | HYBRID
+  aiProvider           String      // GEMINI | OPENAI | FALLBACK_MODE
+  isFallbackMode       Boolean     @default(false)
+  rawText              String
+  structuredDataJson   Json
+  extractedGst         String?
+  extractedPan         String?
+  extractedCompanyName String?
+  extractedIssueDate   DateTime?
+  extractedExpiryDate  DateTime?
+  confidenceScore      Float       @default(0)
+  warningsJson         Json?
+  createdAt            DateTime    @default(now())
+  updatedAt            DateTime    @updatedAt
+
+  @@map("DocumentExtractions")
+}
+
+model ComplianceCheck {
+  id                 String             @id @default(cuid())
+  bidId              String
+  bid                Bid                @relation(fields: [bidId], references: [id], onDelete: Cascade)
+  overallPercentage  Float
+  technicalScore     Float              @default(0)
+  financialScore     Float              @default(0)
+  passedCount        Int                @default(0)
+  failedCount        Int                @default(0)
+  missingCount       Int                @default(0)
+  warningCount       Int                @default(0)
+  aiProvider         String             // GEMINI | OPENAI | FALLBACK_MODE
+  isFallbackMode     Boolean            @default(false)
+  summaryExplanation String
+  rawAiOutputJson    Json?
+  checkedAt          DateTime           @default(now())
+  results            ComplianceResult[]
+
+  @@index([bidId])
+  @@map("ComplianceChecks")
+}
+
+model ComplianceResult {
+  id                  String            @id @default(cuid())
+  complianceCheckId   String
+  complianceCheck     ComplianceCheck   @relation(fields: [complianceCheckId], references: [id], onDelete: Cascade)
+  tenderRequirementId String
+  tenderRequirement   TenderRequirement @relation(fields: [tenderRequirementId], references: [id], onDelete: Cascade)
+  status              ComplianceStatus
+  scoreAwarded        Float             @default(0)
+  maxScore            Float             @default(10)
+  evidenceText        String
+  aiExplanation       String
+  sourceDocumentName  String?
+  createdAt           DateTime          @default(now())
+
+  @@index([complianceCheckId])
+  @@index([tenderRequirementId])
+  @@map("ComplianceResults")
+}
+
+model RiskAssessment {
+  id                String    @id @default(cuid())
+  bidId             String
+  bid               Bid       @relation(fields: [bidId], references: [id], onDelete: Cascade)
+  riskLevel         RiskLevel
+  riskScore         Float
+  duplicateDetected Boolean   @default(false)
+  expiredCertsCount Int       @default(0)
+  aiProvider        String    // GEMINI | OPENAI | FALLBACK_MODE
+  isFallbackMode    Boolean   @default(false)
+  summary           String
+  alertsJson        Json      // Array of { category, severity, title, explanation, evidence }
+  officerReviewed   Boolean   @default(false)
+  officerReviewNote String?
+  assessedAt        DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([bidId])
+  @@index([riskLevel])
+  @@map("RiskAssessments")
+}
+
+model BidEvaluation {
+  id                String             @id @default(cuid())
+  bidId             String
+  bid               Bid                @relation(fields: [bidId], references: [id], onDelete: Cascade)
+  officerId         String
+  officer           User               @relation("OfficerEvaluations", fields: [officerId], references: [id])
+  decision          EvaluationDecision @default(PENDING)
+  technicalRemarks  String?
+  financialRemarks  String?
+  complianceOverride Boolean           @default(false)
+  decisionReason    String
+  finalScore        Float?
+  evaluatedAt       DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  @@index([bidId])
+  @@index([officerId])
+  @@map("BidEvaluations")
+}
+
+model Notification {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  message     String
+  type        String   @default("INFO") // INFO | SUCCESS | WARNING | ALERT
+  module      String?
+  entityId    String?
+  isRead      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([userId, isRead])
+  @@map("Notifications")
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userEmail   String?
+  userRole    String?
+  action      String
+  module      String
+  entityType  String
+  entityId    String?
+  detailsJson Json?
+  ipAddress   String?
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+  @@index([module])
+  @@index([createdAt])
+  @@map("AuditLogs")
+}
+
+model Report {
+  id          String     @id @default(cuid())
+  title       String
+  reportType  ReportType
+  format      String     @default("PDF") // PDF | CSV | JSON
+  filePath    String?
+  parameters  Json?
+  summaryJson Json?
+  generatedById String
+  generatedBy User       @relation(fields: [generatedById], references: [id])
+  createdAt   DateTime   @default(now())
+
+  @@index([reportType])
+  @@index([generatedById])
+  @@map("Reports")
+}

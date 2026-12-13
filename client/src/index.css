@@ -1,0 +1,91 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.never-dark, .never-dark *));
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --bg-canvas: #F3F5F3;
+    --bg-surface: #FFFFFF;
+    --bg-mint: #D5EAE5;
+    --bg-pink: #F8D8E8;
+    --bg-lavender: #DCCFEB;
+    --bg-yellow: #FFE8A8;
+    --text-primary: #202124;
+    --text-secondary: #777777;
+    --status-success: #B9E5CC;
+    --status-warning: #FFE3A3;
+    --status-error: #F5C3C8;
+    --border-subtle: #E5E7EB;
+  }
+
+  html,
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #F3F5F3;
+    color: #202124;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: 'Poppins', 'Inter', sans-serif;
+    letter-spacing: -0.02em;
+    color: #202124;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Unified White Rounded Cards & Content Panels across ALL 10 Modules */
+.saas-card,
+.panze-card,
+.quantix-glass-card,
+.quantix-dark-card {
+  background: #FFFFFF;
+  border: 1px solid #E5E7EB;
+  border-radius: 24px;
+  box-shadow: 0 8px 24px -14px rgba(32, 33, 36, 0.08);
+  color: #202124;
+}
+
+/* Pastel Accent Cards with dark readable text */
+.pastel-mint {
+  background-color: #D5EAE5;
+  color: #202124;
+}
+.pastel-pink {
+  background-color: #F8D8E8;
+  color: #202124;
+}
+.pastel-lavender {
+  background-color: #DCCFEB;
+  color: #202124;
+}
+.pastel-yellow,
+.pastel-amber {
+  background-color: #FFE8A8;
+  color: #202124;
+}
+.pastel-peach {
+  background-color: #FFE3A3;
+  color: #202124;
+}
+.pastel-ice {
+  background-color: #D5EAE5;
+  color: #202124;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(119, 119, 119, 0.25);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(119, 119, 119, 0.45);
+}

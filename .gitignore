@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Environment & Secrets (NEVER commit real credentials or API keys)
+.env
+**/.env
+.env.*
+!**/.env.example
+*.pem
+*.key
+
+# Database runtime & generated uploads
+.pgdata/
+**/.pgdata/
+uploads/
+**/uploads/
+
+# Build outputs & caches
+dist/
+**/dist/
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
